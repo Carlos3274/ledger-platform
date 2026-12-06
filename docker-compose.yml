@@ -1,5 +1,5 @@
 services:
-  ledger:
+  postgres:
     image: postgres:18
     container_name: ledger-postgres
     restart: unless-stopped
