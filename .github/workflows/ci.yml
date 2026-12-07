@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5          # clone the repo into the runner
+
+      - uses: actions/setup-java@v5        # install JDK 21, same as local
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven                     # reuse ~/.m2 between runs (faster)
+
+      - name: Verify
+        run: ./mvnw -B verify              # -B = batch mode, clean logs
