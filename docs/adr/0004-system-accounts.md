@@ -1,6 +1,6 @@
 # ADR-0004: System accounts and amended balance constraint
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 
 ## Context
