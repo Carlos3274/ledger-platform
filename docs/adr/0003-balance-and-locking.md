@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
+- **Amended 2026-12-13:** the lock is `FOR NO KEY UPDATE`, see spec 001.
 
 ## Context
 
