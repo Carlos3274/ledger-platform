@@ -3,6 +3,7 @@ package io.github.carlos3274.ledger_platform.account;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -37,6 +38,22 @@ public class AccountRepository {
 				.param("id", id)
 				.query(Account.class)
 				.optional();
+	}
+
+	/** Call only while holding the account's lock: the new balance overwrites the stored one. */
+	public void updateBalance(UUID id, long newBalance) {
+		String sql = """
+				UPDATE accounts
+				SET balance = :newBalance
+				WHERE id = :id
+				""";
+		int rows = jdbcClient.sql(sql)
+				.param("id", id)
+				.param("newBalance", newBalance)
+				.update();
+		if (rows != 1) {
+			throw new JdbcUpdateAffectedIncorrectNumberOfRowsException(sql, 1, rows);
+		}
 	}
 
 }
