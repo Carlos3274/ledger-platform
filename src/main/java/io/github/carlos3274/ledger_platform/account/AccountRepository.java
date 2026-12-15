@@ -65,13 +65,11 @@ public class AccountRepository {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Map<UUID, LockedAccount> lockInIdOrder(UUID first, UUID second) {
 
-		// 1. Sort the IDs
 		List<UUID> orderedUuids = Stream.of(first, second)
 				.distinct()
 				.sorted()
 				.toList();
 
-		// 2. Lock one account at a time
 		String sql = """
 				SELECT id, currency, system, balance
 				FROM accounts
