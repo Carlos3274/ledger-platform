@@ -86,7 +86,8 @@ class TransferConcurrencyTest {
 		assertThat(ledger.balance(to)).isEqualTo(100);
 	}
 
-	@Test
+	// Repeated: on a cold connection pool the first round can run almost serially and miss the race.
+	@RepeatedTest(5)
 	void concurrentSpendsCannotOverdraw() throws Exception {
 		UUID from = ledger.fundedAccount("BRL", 100);
 		UUID to = ledger.customerAccount("BRL");
