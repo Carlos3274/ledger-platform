@@ -47,6 +47,7 @@ public class AccountRepository {
 	}
 
 	/** Call only while holding the account's lock: the new balance overwrites the stored one. */
+	@Transactional(propagation = Propagation.MANDATORY)
 	public void updateBalance(UUID id, long newBalance) {
 		String sql = """
 				UPDATE accounts
@@ -87,7 +88,6 @@ public class AccountRepository {
 					.ifPresent(account -> lockedAccounts.put(id, account));
 		}
 
-		// 3. Return results so the caller can detect missing accounts
 		return lockedAccounts;
 	}
 
