@@ -1,10 +1,17 @@
 package io.github.carlos3274.ledger_platform.account;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
+import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class AccountRepository {
@@ -37,6 +44,51 @@ public class AccountRepository {
 				.param("id", id)
 				.query(Account.class)
 				.optional();
+	}
+
+	/** Call only while holding the account's lock: the new balance overwrites the stored one. */
+	public void updateBalance(UUID id, long newBalance) {
+		String sql = """
+				UPDATE accounts
+				SET balance = :newBalance
+				WHERE id = :id
+				""";
+		int rows = jdbcClient.sql(sql)
+				.param("id", id)
+				.param("newBalance", newBalance)
+				.update();
+		if (rows != 1) {
+			throw new JdbcUpdateAffectedIncorrectNumberOfRowsException(sql, 1, rows);
+		}
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Map<UUID, LockedAccount> lockInIdOrder(UUID first, UUID second) {
+
+		List<UUID> orderedUuids = Stream.of(first, second)
+				.distinct()
+				.sorted()
+				.toList();
+
+		String sql = """
+				SELECT id, currency, system, balance
+				FROM accounts
+				WHERE id = :id
+				FOR NO KEY UPDATE
+				""";
+
+		Map<UUID, LockedAccount> lockedAccounts = new HashMap<>();
+
+		for (UUID id : orderedUuids) {
+			jdbcClient.sql(sql)
+					.param("id", id)
+					.query(LockedAccount.class)
+					.optional()
+					.ifPresent(account -> lockedAccounts.put(id, account));
+		}
+
+		// 3. Return results so the caller can detect missing accounts
+		return lockedAccounts;
 	}
 
 }

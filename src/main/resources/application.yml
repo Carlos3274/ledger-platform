@@ -9,6 +9,9 @@ spring:
     password: ${POSTGRES_PASSWORD}
     hikari:
       connection-timeout: 3000   # milliseconds
+  jackson:
+    deserialization:
+      accept-float-as-int: false   # money: reject 10.5 for a long field instead of truncating it to 10
 management:
   endpoints:
     web:
