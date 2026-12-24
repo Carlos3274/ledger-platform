@@ -20,9 +20,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Moves money between two accounts, exactly once per idempotency key.
  * Not @Transactional on purpose: the transaction is opened and closed explicitly below,
  * so the replay lookup can run after a unique violation has rolled it back.
+ * The class is public, but its methods are not: other packages cannot call transfer() or fund().
  */
 @Service
-class TransferService {
+public class TransferService {
 
 	private enum Operation {
 		TRANSFER, FUND
@@ -89,10 +90,14 @@ class TransferService {
 			throw new TransferRejectedException(Reason.INSUFFICIENT_FUNDS);
 		}
 
-		transfers.insertEntry(UUID.randomUUID(), transfer.id(), from.id(), -amount);
-		transfers.insertEntry(UUID.randomUUID(), transfer.id(), to.id(), amount);
-		accounts.updateBalance(from.id(), Math.subtractExact(from.balance(), amount));
-		accounts.updateBalance(to.id(), Math.addExact(to.balance(), amount));
+		// Computed once from the locked balances: the same value goes to entries.balance_after
+		// and accounts.balance, so the two can never disagree (I4).
+		long fromBalance = Math.subtractExact(from.balance(), amount);
+		long toBalance = Math.addExact(to.balance(), amount);
+		transfers.insertEntry(UUID.randomUUID(), transfer.id(), from.id(), -amount, fromBalance);
+		transfers.insertEntry(UUID.randomUUID(), transfer.id(), to.id(), amount, toBalance);
+		accounts.updateBalance(from.id(), fromBalance);
+		accounts.updateBalance(to.id(), toBalance);
 		return transfer;
 	}
 

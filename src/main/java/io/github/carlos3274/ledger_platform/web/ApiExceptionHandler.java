@@ -1,5 +1,6 @@
-package io.github.carlos3274.ledger_platform.transfer;
+package io.github.carlos3274.ledger_platform.web;
 
+import io.github.carlos3274.ledger_platform.transfer.TransferRejectedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -10,14 +11,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Turns every error from TransferController into RFC 9457 Problem Details.
- * The parent class covers Spring MVC errors (missing header, invalid body, validation) as 400.
- * Scoped to TransferController so the /accounts error format does not change.
+ * Turns every error from every controller into RFC 9457 Problem Details (ADR-0005).
+ * The parent class covers Spring MVC errors (validation, bad path or query values, malformed JSON)
+ * and ResponseStatusException.
  */
-@RestControllerAdvice(assignableTypes = TransferController.class)
-class TransferExceptionHandler extends ResponseEntityExceptionHandler {
+@RestControllerAdvice
+class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
-	private static final Logger log = LoggerFactory.getLogger(TransferExceptionHandler.class);
+	private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
 	@ExceptionHandler(TransferRejectedException.class)
 	ProblemDetail handleRejected(TransferRejectedException ex) {
@@ -30,10 +31,10 @@ class TransferExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(status, ex.getMessage());
 	}
 
-	/** Anything else (overflow, database failure): the transaction was rolled back, nothing moved. */
+	/** Anything else (overflow, database failure): log the cause, never send it to the client. */
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception ex) {
-		log.error("Transfer failed unexpectedly", ex);
+		log.error("Request failed unexpectedly", ex);
 		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
 	}
 
