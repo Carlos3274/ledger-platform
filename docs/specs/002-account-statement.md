@@ -1,7 +1,7 @@
 # Spec 002: Account balance and statement
 
 - Status: Draft
-- Related: ADR-0003 (stored balance + pessimistic locking), spec 001 (transfer), ADR-0005 (error format, to be written)
+- Related: ADR-0003 (stored balance + pessimistic locking), spec 001 (transfer), ADR-0005 (error format)
 
 ## Goal
 
@@ -87,12 +87,22 @@ The empty-body 404 on `GET /accounts/{id}` becomes a Problem Details 404, so the
 | Test | Proof it can fail (mutation check) |
 |---|---|
 | Balance is returned by `GET /accounts/{id}` after transfers | Return a hardcoded 0 → red |
-| Paging through 120 entries with `limit=50` returns 50, 50, 20; every entry exactly once, in descending `seq`; last `nextCursor` is null | Replace keyset with `OFFSET` and insert entries between page calls → duplicates → red |
-| **New entries arriving while paging** don't cause duplicates or misses in the pages already requested | Same `OFFSET` mutation → red |
+| Paging through 120 entries with `limit=50` returns 50, 50, 20; every entry exactly once, in descending `seq`; last `nextCursor` is null | Take the cursor from the extra row instead of the last returned row → a skipped entry → red. (`OFFSET` returns correct pages while the data does not change, so only the next test can catch it) |
+| **New entries arriving while paging** don't cause duplicates or misses in the pages already requested | Replace keyset with `OFFSET` → duplicates → red |
 | `balanceAfter` and `counterpartyAccountId` are correct for debit and credit | Swap the counterparty columns → red |
 | I4 holds after the concurrency tests from spec 001 | Write `balance_after` from the balance read *before* the lock → red under concurrency |
 | Errors: unknown account, bad limit, bad cursor → 404/400 Problem Details | Remove one validation → red |
 | Empty account → `items: []`, `nextCursor: null` | Always return a cursor → red |
+
+## Decisions on open points
+
+- **Cursor format:** the decimal text of `seq` in base64url without padding. Any other spelling of the same number (`007`, `+5`, padding) is a 400.
+- **Error precedence:** bad parameters (400) are reported before an unknown account (404).
+- **Empty parameters:** `?cursor=` is a 400; `?limit=` uses the default of 50.
+- **Foreign or past-the-end cursor:** a valid cursor is not checked against the account. The answer is a 200 with the account's entries below that `seq`.
+- **`POST /accounts`** also returns `balance` (always 0), because it shares the account response.
+- **Funding entries** show the system account id as the counterparty.
+- **Backfill guard:** V3 fails if an account's latest `balance_after` differs from its balance. The backfill has no automated test; it is checked by hand.
 
 ## Out of scope
 

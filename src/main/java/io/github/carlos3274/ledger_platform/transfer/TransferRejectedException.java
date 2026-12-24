@@ -1,9 +1,9 @@
 package io.github.carlos3274.ledger_platform.transfer;
 
 /** A business rule refused the transfer. Nothing was moved: the transaction was rolled back. */
-class TransferRejectedException extends RuntimeException {
+public class TransferRejectedException extends RuntimeException {
 
-	enum Reason {
+	public enum Reason {
 		SAME_ACCOUNT("fromAccountId and toAccountId must be different"),
 		KEY_REUSED("Idempotency-Key was already used with a different request"),
 		ACCOUNT_NOT_FOUND("Account not found"),
@@ -26,7 +26,7 @@ class TransferRejectedException extends RuntimeException {
 		this.reason = reason;
 	}
 
-	Reason reason() {
+	public Reason reason() {
 		return reason;
 	}
 

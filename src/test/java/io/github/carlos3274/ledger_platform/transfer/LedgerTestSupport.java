@@ -14,9 +14,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * balances with SQL, so balance == SUM(entries) holds from the first row.
  * Invariants are checked with SQL against the database, never with Java state.
  */
-class LedgerTestSupport {
+public class LedgerTestSupport {
 
-	record Entry(UUID accountId, long amount) {
+	public record Entry(UUID accountId, long amount) {
 	}
 
 	private final JdbcClient jdbc;
@@ -25,18 +25,18 @@ class LedgerTestSupport {
 
 	private final TransferService service;
 
-	LedgerTestSupport(JdbcClient jdbc, AccountRepository accounts, TransferService service) {
+	public LedgerTestSupport(JdbcClient jdbc, AccountRepository accounts, TransferService service) {
 		this.jdbc = jdbc;
 		this.accounts = accounts;
 		this.service = service;
 	}
 
-	UUID customerAccount(String currency) {
+	public UUID customerAccount(String currency) {
 		return accounts.insert(UUID.randomUUID(), "customer", currency).id();
 	}
 
 	/** There is no API for system accounts, so they are inserted with SQL, always with balance 0. */
-	UUID systemAccount(String currency) {
+	public UUID systemAccount(String currency) {
 		UUID id = UUID.randomUUID();
 		jdbc.sql("""
 				INSERT INTO accounts (id, name, currency, system)
@@ -49,46 +49,60 @@ class LedgerTestSupport {
 	}
 
 	/** A new customer account holding the given amount, funded through the real service. */
-	UUID fundedAccount(String currency, long amount) {
+	public UUID fundedAccount(String currency, long amount) {
 		UUID account = customerAccount(currency);
 		fund(account, currency, amount);
 		return account;
 	}
 
-	void fund(UUID account, String currency, long amount) {
-		service.fund(UUID.randomUUID(), new TransferRequest(systemAccount(currency), account, amount, currency));
+	/** Returns the new system account the money came from. */
+	public UUID fund(UUID account, String currency, long amount) {
+		UUID system = systemAccount(currency);
+		service.fund(UUID.randomUUID(), new TransferRequest(system, account, amount, currency));
+		return system;
 	}
 
-	long balance(UUID account) {
+	public TransferResponse transfer(UUID from, UUID to, String currency, long amount) {
+		return service.transfer(UUID.randomUUID(), new TransferRequest(from, to, amount, currency));
+	}
+
+	public long balance(UUID account) {
 		return jdbc.sql("SELECT balance FROM accounts WHERE id = :id")
 				.param("id", account)
 				.query(Long.class)
 				.single();
 	}
 
-	int entryCount(UUID account) {
+	public int entryCount(UUID account) {
 		return jdbc.sql("SELECT COUNT(*) FROM entries WHERE account_id = :id")
 				.param("id", account)
 				.query(Integer.class)
 				.single();
 	}
 
-	int transferCount(UUID idempotencyKey) {
+	public List<UUID> entryIdsNewestFirst(UUID account) {
+		return jdbc.sql("SELECT id FROM entries WHERE account_id = :id ORDER BY seq DESC")
+				.param("id", account)
+				.query(UUID.class)
+				.list();
+	}
+
+	public int transferCount(UUID idempotencyKey) {
 		return jdbc.sql("SELECT COUNT(*) FROM transfers WHERE idempotency_key = :key")
 				.param("key", idempotencyKey)
 				.query(Integer.class)
 				.single();
 	}
 
-	List<Entry> entries(UUID transferId) {
+	public List<Entry> entries(UUID transferId) {
 		return jdbc.sql("SELECT account_id, amount FROM entries WHERE transfer_id = :id ORDER BY amount")
 				.param("id", transferId)
 				.query(Entry.class)
 				.list();
 	}
 
-	/** I1, I2 and I3 over the whole database. */
-	void assertInvariants() {
+	/** I1, I2, I3 and I4 over the whole database. */
+	public void assertInvariants() {
 		List<UUID> i1 = jdbc.sql("""
 				SELECT a.id
 				FROM accounts a
@@ -115,6 +129,32 @@ class LedgerTestSupport {
 				.query(UUID.class)
 				.list();
 		assertThat(i3).as("I3: customer accounts with a negative balance").isEmpty();
+
+		// LAG reads the previous entry of the same account; the first entry starts from 0.
+		List<UUID> i4Chain = jdbc.sql("""
+				SELECT id
+				FROM (SELECT id, amount, balance_after,
+				             LAG(balance_after, 1, 0::bigint) OVER (PARTITION BY account_id ORDER BY seq) AS previous
+				      FROM entries) chain
+				WHERE balance_after <> previous + amount
+				""")
+				.query(UUID.class)
+				.list();
+		assertThat(i4Chain).as("I4: entries whose balance_after is not the previous one plus amount").isEmpty();
+
+		List<UUID> i4Latest = jdbc.sql("""
+				SELECT a.id
+				FROM accounts a
+				LEFT JOIN LATERAL (SELECT balance_after
+				                   FROM entries
+				                   WHERE account_id = a.id
+				                   ORDER BY seq DESC
+				                   LIMIT 1) last_entry ON true
+				WHERE a.balance <> COALESCE(last_entry.balance_after, 0)
+				""")
+				.query(UUID.class)
+				.list();
+		assertThat(i4Latest).as("I4: accounts whose balance differs from their latest balance_after").isEmpty();
 	}
 
 }

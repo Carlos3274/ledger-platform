@@ -26,7 +26,7 @@ public class AccountRepository {
 		return jdbcClient.sql("""
 				INSERT INTO accounts (id, name, currency)
 				VALUES (:id, :name, :currency)
-				RETURNING id, name, currency, created_at
+				RETURNING id, name, currency, balance, created_at
 				""")
 				.param("id", id)
 				.param("name", name)
@@ -35,9 +35,10 @@ public class AccountRepository {
 				.single();
 	}
 
+	/** Plain read, no lock: never compute a new balance from this one. */
 	public Optional<Account> findById(UUID id) {
 		return jdbcClient.sql("""
-				SELECT id, name, currency, created_at
+				SELECT id, name, currency, balance, created_at
 				FROM accounts
 				WHERE id = :id
 				""")

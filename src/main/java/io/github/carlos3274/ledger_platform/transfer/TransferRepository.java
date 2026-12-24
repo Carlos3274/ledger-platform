@@ -47,16 +47,21 @@ class TransferRepository {
 				.optional();
 	}
 
-	/** Signed amount: negative = debit, positive = credit. */
-	void insertEntry(UUID id, UUID transferId, UUID accountId, long amount) {
+	/**
+	 * Signed amount: negative = debit, positive = credit.
+	 * Call only while holding the account's lock: balanceAfter must be the same value written to
+	 * accounts.balance, and seq is monotonic per account only because of that lock.
+	 */
+	void insertEntry(UUID id, UUID transferId, UUID accountId, long amount, long balanceAfter) {
 		jdbcClient.sql("""
-				INSERT INTO entries (id, transfer_id, account_id, amount)
-				VALUES (:id, :transferId, :accountId, :amount)
+				INSERT INTO entries (id, transfer_id, account_id, amount, balance_after)
+				VALUES (:id, :transferId, :accountId, :amount, :balanceAfter)
 				""")
 				.param("id", id)
 				.param("transferId", transferId)
 				.param("accountId", accountId)
 				.param("amount", amount)
+				.param("balanceAfter", balanceAfter)
 				.update();
 	}
 
