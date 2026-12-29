@@ -5,6 +5,7 @@ Built AI-native as a portfolio project. Status: initial setup.
 
 ## Rules
 - Money is never `double` or `float`. Use `BigDecimal` or minor units.
+  Fields are checked by `ArchitectureTest`.
 - Ledger entries are immutable. Corrections are reversal entries.
 - Accounts are locked only in `AccountRepository.lockInIdOrder`
   (`FOR NO KEY UPDATE`, ids sorted with one Java comparator). Never lock
@@ -17,4 +18,3 @@ Built AI-native as a portfolio project. Status: initial setup.
   with the same value passed to `updateBalance`. Never compute it at read time.
 - Architecture decisions live in `docs/adr/`.
 - Keep changes small and focused on the task requested.
-- Fields are checked by `ArchitectureTest`
