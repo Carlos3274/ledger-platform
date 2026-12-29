@@ -17,3 +17,4 @@ Built AI-native as a portfolio project. Status: initial setup.
   with the same value passed to `updateBalance`. Never compute it at read time.
 - Architecture decisions live in `docs/adr/`.
 - Keep changes small and focused on the task requested.
+- Fields are checked by `ArchitectureTest`
